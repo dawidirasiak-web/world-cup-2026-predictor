@@ -87,6 +87,12 @@ export const matchQuestionsByNumber: Record<number, string> = {
   86: "Czy Argentyna zachowa czyste konto?",
   87: "Czy Ghana strzeli gola?",
   88: "Czy mecz będzie rozstrzygnięty po 90 minutach?",
+  89: "Czy padnie gol w pierwszych 15 minutach?",
+  90: "Czy będzie rzut karny?",
+  91: "Czy padnie więcej goli w drugiej połowie niż w pierwszej?",
+  92: "Czy padnie gol głową?",
+  93: "Czy sędzia pokaże czerwoną kartkę?",
+  94: "Czy padnie gol po 75. minucie?",
 };
 
 export function getMatchQuestion(matchNumber: number) {
