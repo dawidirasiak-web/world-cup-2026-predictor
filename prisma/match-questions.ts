@@ -93,6 +93,8 @@ export const matchQuestionsByNumber: Record<number, string> = {
   92: "Czy padnie gol głową?",
   93: "Czy sędzia pokaże czerwoną kartkę?",
   94: "Czy padnie gol po 75. minucie?",
+  95: "Czy będzie przynajmniej 10 rzutów rożnych?",
+  96: "Czy obie drużyny zdobędą gola w tej samej połowie?",
 };
 
 export function getMatchQuestion(matchNumber: number) {
