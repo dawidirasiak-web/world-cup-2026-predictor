@@ -96,6 +96,7 @@ export const matchQuestionsByNumber: Record<number, string> = {
   95: "Czy będzie przynajmniej 10 rzutów rożnych?",
   96: "Czy obie drużyny zdobędą gola w tej samej połowie?",
   97: "Czy padną gole w obu połowach?",
+  98: "Czy obie drużyny dostaną kartkę jeszcze przed przerwą?",
   99: "Czy będzie ponad 4,5 żółtej kartki?",
 };
 
