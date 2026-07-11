@@ -96,8 +96,12 @@ export const matchQuestionsByNumber: Record<number, string> = {
   95: "Czy będzie przynajmniej 10 rzutów rożnych?",
   96: "Czy obie drużyny zdobędą gola w tej samej połowie?",
   97: "Czy padną gole w obu połowach?",
-  98: "Czy obie drużyny dostaną kartkę jeszcze przed przerwą?",
+  98: "Czy padnie gol po VAR-ze (uznany po analizie)?",
   99: "Czy będzie ponad 4,5 żółtej kartki?",
+  101: "Czy do 30. minuty wynik będzie 0:0?",
+  102: "Czy któryś zawodnik opuści boisko z powodu kontuzji?",
+  103: "Czy sędzia będzie korzystał z VAR więcej niż raz?",
+  104: "Czy będzie minimum 5 spalonych?",
 };
 
 export function getMatchQuestion(matchNumber: number) {
