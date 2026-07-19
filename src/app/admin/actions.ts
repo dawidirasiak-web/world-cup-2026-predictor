@@ -51,79 +51,6 @@ async function refreshScoreViews() {
   revalidatePath("/punktacja");
 }
 
-async function recalculatePreTournamentPrediction(
-  transaction: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
-  predictionId: string,
-) {
-  const [prediction, result, answers] = await Promise.all([
-    transaction.preTournamentPrediction.findUnique({
-      where: { id: predictionId },
-      select: {
-        finalistOneTeamId: true,
-        finalistTwoTeamId: true,
-        topScorer: true,
-        topScorerGoals: true,
-      },
-    }),
-    transaction.tournamentResult.findUnique({
-      where: { id: "world-cup-2026" },
-      select: {
-        finalistOneTeamId: true,
-        finalistTwoTeamId: true,
-        topScorer: true,
-        topScorerGoals: true,
-      },
-    }),
-    transaction.preTournamentAnswer.findMany({
-      where: { predictionId },
-      select: { points: true },
-    }),
-  ]);
-
-  if (!prediction) {
-    return;
-  }
-
-  const correctFinalists = [
-    result?.finalistOneTeamId,
-    result?.finalistTwoTeamId,
-  ].filter(Boolean);
-  const predictedFinalists = [
-    prediction.finalistOneTeamId,
-    prediction.finalistTwoTeamId,
-  ];
-  const finalistPoints = predictedFinalists.reduce(
-    (sum, teamId) => sum + (correctFinalists.includes(teamId) ? 15 : 0),
-    0,
-  );
-  const topScorerPoints =
-    result?.topScorer &&
-    normalizeAnswer(prediction.topScorer) === normalizeAnswer(result.topScorer)
-      ? 20
-      : 0;
-  const topScorerGoalsPoints =
-    typeof result?.topScorerGoals === "number" &&
-    prediction.topScorerGoals === result.topScorerGoals
-      ? 10
-      : 0;
-  const questionPoints = answers.reduce((sum, answer) => sum + answer.points, 0);
-
-  await transaction.preTournamentPrediction.update({
-    where: { id: predictionId },
-    data: {
-      finalistPoints,
-      topScorerPoints,
-      topScorerGoalsPoints,
-      questionPoints,
-      totalPoints:
-        finalistPoints +
-        topScorerPoints +
-        topScorerGoalsPoints +
-        questionPoints,
-    },
-  });
-}
-
 async function recalculateAllPreTournamentPredictions(
   transaction: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
 ) {
@@ -337,37 +264,46 @@ export async function savePreTournamentQuestionAnswer(formData: FormData) {
     const question = await transaction.preTournamentQuestion.update({
       where: { id: parsed.data.questionId },
       data: { correctAnswer },
-      include: {
-        answers: {
-          select: {
-            id: true,
-            answer: true,
-            predictionId: true,
-          },
-        },
-      },
     });
 
-    const affectedPredictionIds = new Set<string>();
+    await transaction.preTournamentAnswer.updateMany({
+      where: { questionId: question.id },
+      data: { points: 0 },
+    });
 
-    for (const answer of question.answers) {
-      const points =
-        correctAnswer &&
-        normalizeAnswer(answer.answer) === normalizeAnswer(correctAnswer)
-          ? question.points
-          : 0;
-
-      affectedPredictionIds.add(answer.predictionId);
-
-      await transaction.preTournamentAnswer.update({
-        where: { id: answer.id },
-        data: { points },
+    if (correctAnswer) {
+      await transaction.preTournamentAnswer.updateMany({
+        where: {
+          questionId: question.id,
+          answer: {
+            equals: correctAnswer,
+            mode: "insensitive",
+          },
+        },
+        data: { points: question.points },
       });
     }
 
-    for (const predictionId of affectedPredictionIds) {
-      await recalculatePreTournamentPrediction(transaction, predictionId);
-    }
+    // Recalculate every affected prediction in one database operation. Doing
+    // this row by row can exceed Prisma's interactive transaction timeout once
+    // dozens of players have submitted answers, rolling back the saved answer.
+    await transaction.$executeRaw`
+      WITH question_totals AS (
+        SELECT "predictionId", SUM("points")::int AS total
+        FROM "PreTournamentAnswer"
+        GROUP BY "predictionId"
+      )
+      UPDATE "PreTournamentPrediction" AS prediction
+      SET
+        "questionPoints" = question_totals.total,
+        "totalPoints" = prediction."finalistPoints"
+          + prediction."topScorerPoints"
+          + prediction."topScorerGoalsPoints"
+          + question_totals.total,
+        "updatedAt" = CURRENT_TIMESTAMP
+      FROM question_totals
+      WHERE prediction.id = question_totals."predictionId"
+    `;
   });
 
   revalidatePath("/admin");
